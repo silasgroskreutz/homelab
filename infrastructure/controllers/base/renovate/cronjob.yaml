@@ -8,6 +8,14 @@ spec:
   concurrencyPolicy: Forbid
   jobTemplate:
     spec:
+      # Finished jobs (including FAILED ones) are garbage-collected 1h after
+      # completion. Without this, a single failed job is retained forever by
+      # failedJobsHistoryLimit and kube-state-metrics keeps reporting
+      # kube_job_failed=1, so the KubeJobFailed alert never clears.
+      ttlSecondsAfterFinished: 3600
+      # Hard cap on total job runtime. Protects concurrencyPolicy=Forbid from
+      # being wedged by a hung pod (which would silently skip every later run).
+      activeDeadlineSeconds: 1800
       template:
         spec:
           containers:

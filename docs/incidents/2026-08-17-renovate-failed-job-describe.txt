@@ -1,0 +1,37 @@
+Name:             renovate-29783040
+Namespace:        renovate
+Selector:         batch.kubernetes.io/controller-uid=fd7a0f73-59ca-4272-9155-558bc85e5a4d
+Labels:           batch.kubernetes.io/controller-uid=fd7a0f73-59ca-4272-9155-558bc85e5a4d
+                  batch.kubernetes.io/job-name=renovate-29783040
+                  controller-uid=fd7a0f73-59ca-4272-9155-558bc85e5a4d
+                  job-name=renovate-29783040
+Annotations:      batch.kubernetes.io/cronjob-scheduled-timestamp: 2026-08-17T16:00:00Z
+Controlled By:    CronJob/renovate
+Parallelism:      1
+Completions:      1
+Completion Mode:  NonIndexed
+Suspend:          false
+Backoff Limit:    6
+Start Time:       Mon, 17 Aug 2026 11:00:00 -0500
+Pods Statuses:    0 Active (0 Ready) / 0 Succeeded / 7 Failed
+Pod Template:
+  Labels:  batch.kubernetes.io/controller-uid=fd7a0f73-59ca-4272-9155-558bc85e5a4d
+           batch.kubernetes.io/job-name=renovate-29783040
+           controller-uid=fd7a0f73-59ca-4272-9155-558bc85e5a4d
+           job-name=renovate-29783040
+  Containers:
+   renovate:
+    Image:      renovate/renovate:latest
+    Port:       <none>
+    Host Port:  <none>
+    Args:
+      silasgroskreutz/homelab
+    Environment Variables from:
+      renovate-container-env  Secret     Optional: false
+      renovate-configmap      ConfigMap  Optional: false
+    Environment:              <none>
+    Mounts:                   <none>
+  Volumes:                    <none>
+  Node-Selectors:             <none>
+  Tolerations:                <none>
+Events:                       <none>
