@@ -61,7 +61,7 @@
 # Build and push (from a machine that can reach the internal registry):
 #   docker build -t 192.168.0.101:5000/kitchenowl-test:v0.8.1-patched2 tools/kitchenowl-patch
 #   docker push 192.168.0.101:5000/kitchenowl-test:v0.8.1-patched2
-FROM tombursch/kitchenowl:v0.8.1
+FROM tombursch/kitchenowl:v0.9.1
 
 # The frontend bundle is owned by kitchenowl:kitchenowl (UID/GID 1000) and
 # the upstream image runs as root with entrypoint.sh dropping privileges
