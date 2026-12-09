@@ -19,6 +19,13 @@ which stays valid across a DHCP change. When the Mac's address does move,
 only the EndpointSlice address below changes - one line, in Git, and the
 Flux reconcile rolls it. The provider row in the database never has to
 touch it.
+
+NOTE on the EndpointSlice shape: Kubernetes 1.35 removed the `spec`
+wrapper from this API, so addressType / endpoints / ports are TOP-LEVEL
+fields. A manifest that still nests them under `spec:` is rejected by a
+1.35 API server with "unknown field spec" (strict decoding) or "addressType:
+Required value" (validation). This cluster runs k3s 1.35, so the top-level
+form below is the correct one.
 */}}
 apiVersion: v1
 kind: Service
@@ -35,8 +42,8 @@ spec:
   selector: {}
   ports:
     - name: http
-      port: 8880
-      targetPort: 8880
+      port: {{ .Values.tts.kokoro.port }}
+      targetPort: {{ .Values.tts.kokoro.port }}
       protocol: TCP
 ---
 apiVersion: discovery.k8s.io/v1
@@ -49,14 +56,13 @@ metadata:
     # a selector. This Service has none, so the slice is unmanaged and this
     # label is what binds it to the Service.
     kubernetes.io/service-name: kokoro
-spec:
-  addressType: IPv4
-  endpoints:
-    - addresses:
-        - {{ .Values.tts.kokoro.host | quote }}
-      conditions:
-        ready: true
-  ports:
-    - name: http
-      port: 8880
-      protocol: TCP
+addressType: IPv4
+endpoints:
+  - addresses:
+      - {{ .Values.tts.kokoro.host | quote }}
+    conditions:
+      ready: true
+ports:
+  - name: http
+    port: {{ .Values.tts.kokoro.port }}
+    protocol: TCP

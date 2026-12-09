@@ -9,5 +9,10 @@ type: application
 # 0.3.0 raises the app memory limit 2Gi -> 4Gi (heap 1536 -> 2560) so the
 # TTS audio caches fit, and publishes the Mac-hosted Kokoro as an
 # EndpointSlice behind a stable in-cluster DNS name.
-version: 0.3.0
+#
+# 0.3.1 fixes the EndpointSlice manifest shape: Kubernetes 1.35 removed the
+# `spec` wrapper from that API, so the fields have to be top-level. The
+# 0.3.0 manifest nested them under `spec:` and the API server rejected it,
+# which stalled the HelmRelease and rolled it back to 0.2.3.
+version: 0.3.1
 appVersion: "3.8.0"
