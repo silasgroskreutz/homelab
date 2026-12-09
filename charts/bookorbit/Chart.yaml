@@ -5,5 +5,9 @@ type: application
 # Chart version. Flux resolves this chart from the existing GitRepository
 # source (sourceRef kind=GitRepository), so bumping this version is what
 # triggers a HelmRelease upgrade when the chart changes.
-version: 0.2.3
+#
+# 0.3.0 raises the app memory limit 2Gi -> 4Gi (heap 1536 -> 2560) so the
+# TTS audio caches fit, and publishes the Mac-hosted Kokoro as an
+# EndpointSlice behind a stable in-cluster DNS name.
+version: 0.3.0
 appVersion: "3.8.0"

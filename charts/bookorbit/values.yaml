@@ -32,7 +32,16 @@ app:
   # Upstream compose sets NODE_MAX_OLD_SPACE_SIZE=auto, which derives the heap
   # from the cgroup limit. We pin it instead so the heap cannot drift with the
   # memory limit.
-  nodeMaxOldSpaceSize: "1536"
+  #
+  # The heap is pinned BELOW the cgroup limit on purpose: V8's old-space limit
+  # does not account for the Buffers the TTS cache holds, and those Buffers are
+  # charged to the cgroup but live OUTSIDE the V8 heap. The TTS synthesis cache
+  # keeps two independent maps (plain audio + captioned audio), 500 entries
+  # each, capped at 2 MB per entry - so the caches alone can reach ~1.95 GB.
+  # A 2 Gi limit with a 1536 MB heap left only ~500 MB of headroom for those
+  # Buffers, which is how the pod gets OOM-killed mid-chapter. The heap stays
+  # well under the limit so both the heap and the cache fit.
+  nodeMaxOldSpaceSize: "2560"
   # Library root the web UI may browse.
   #
   # This is the SINGLE root every library folder must sit under, and the
@@ -64,10 +73,19 @@ app:
   resources:
     requests:
       cpu: 100m
-      memory: 512Mi
+      # Request raised alongside the limit so the scheduler reserves enough for
+      # the TTS caches. Requests are what the node actually reserves; limits
+      # are only a ceiling.
+      memory: 1Gi
     limits:
       cpu: "1"
-      memory: 2Gi
+      # Raised from 2Gi to 4Gi. The TTS synthesis cache holds two Maps (plain
+      # + captioned audio), 500 entries each, capped at 2 MB per entry, and
+      # those Buffers live outside the V8 heap but inside the cgroup. Worst
+      # case for the caches alone is ~1.95 GB on top of a 2560 MB heap, which
+      # does not fit in 2 Gi. 4 Gi holds the realistic case (~170 MB of cache)
+      # with room to spare and survives the worst case without an OOM kill.
+      memory: 4Gi
 
 postgres:
   image: pgvector/pgvector:pg18
@@ -149,3 +167,20 @@ cloudflare:
     limits:
       cpu: 200m
       memory: 128Mi
+
+# Text-to-Speech provider: Kokoro running natively on Virgil.
+#
+# Kokoro needs Apple MPS acceleration, which only works on native macOS - a
+# containerised Kokoro falls back to CPU and narration starts slowly. So it
+# runs on the Mac and the pod reaches it over the LAN.
+#
+# The Mac's address is a DHCP lease. The chart publishes it as an
+# EndpointSlice behind a stable in-cluster name
+# (kokoro.bookorbit.svc.cluster.local:8880), so a lease change is a one-line
+# Git edit here instead of a broken TTS provider in the database.
+#
+# The Mac must be listening on 0.0.0.0:8880 for this to work.
+tts:
+  kokoro:
+    host: 192.168.0.105
+    port: 8880

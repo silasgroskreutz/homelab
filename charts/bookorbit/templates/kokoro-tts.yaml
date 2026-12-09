@@ -1,0 +1,62 @@
+{{- /*
+Kokoro TTS lives on Virgil (the Mac mini) because Apple MPS acceleration
+only works on native macOS - a containerised Kokoro falls back to CPU and
+narration starts slowly.
+
+The Mac is reached over the LAN. Its address comes from a DHCP lease, so
+pointing BookOrbit straight at it would put a DHCP lease in the TTS
+provider's base URL: when the lease moves, narration breaks with no error
+at the pod that anyone would look at.
+
+So the pod talks to a stable in-cluster name instead. This Service has no
+selector - the EndpointSlice below carries the real address - so
+kube-proxy DNATs the ClusterIP straight to the Mac. BookOrbit's provider
+base URL is then:
+
+    http://kokoro.bookorbit.svc.cluster.local:8880/v1
+
+which stays valid across a DHCP change. When the Mac's address does move,
+only the EndpointSlice address below changes - one line, in Git, and the
+Flux reconcile rolls it. The provider row in the database never has to
+touch it.
+*/}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: kokoro
+  labels:
+    {{- include "bookorbit.labels" . | nindent 4 }}
+    app.kubernetes.io/component: tts
+spec:
+  type: ClusterIP
+  # No selector: the endpoints are managed explicitly by the EndpointSlice
+  # below. A Service WITH a selector would let the EndpointSlice controller
+  # overwrite our endpoints.
+  selector: {}
+  ports:
+    - name: http
+      port: 8880
+      targetPort: 8880
+      protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: kokoro
+  labels:
+    {{- include "bookorbit.labels" . | nindent 4 }}
+    # The EndpointSlice controller only owns endpoints for Services that have
+    # a selector. This Service has none, so the slice is unmanaged and this
+    # label is what binds it to the Service.
+    kubernetes.io/service-name: kokoro
+spec:
+  addressType: IPv4
+  endpoints:
+    - addresses:
+        - {{ .Values.tts.kokoro.host | quote }}
+      conditions:
+        ready: true
+  ports:
+    - name: http
+      port: 8880
+      protocol: TCP
