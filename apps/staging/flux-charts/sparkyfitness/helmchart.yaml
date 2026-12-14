@@ -1,0 +1,12 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmChart
+metadata:
+  name: sparkyfitness
+  namespace: flux-system
+spec:
+  interval: 5m
+  chart: sparkyfitness
+  version: "1.13.2"
+  sourceRef:
+    kind: HelmRepository
+    name: sparkyfitness
