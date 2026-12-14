@@ -17,6 +17,10 @@ spec:
         database: sparkyfitness
         username: sparky_admin
         existingSecret: sparkyfitness-postgres
+      # The embedded postgresql subchart (helmforge postgresql 1.9.5) puts
+      # persistence/resources under `standalone` when architecture=standalone.
+      # The chart's top-level `postgresql.persistence` block is NOT read by the
+      # subchart, so the size only takes effect under standalone.
       standalone:
         persistence:
           enabled: true
@@ -25,6 +29,9 @@ spec:
           requests:
             cpu: 111m
             memory: 222Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
     server:
       secrets:
         existingSecret: sparkyfitness-app
@@ -32,5 +39,7 @@ spec:
         existingSecret: sparkyfitness-appdb
     config:
       frontendUrl: "https://sparkyfitness.silasgroskreutz.com"
+      adminEmail: "silas.groskreutz@gmail.com"
+      disableSignup: false
     ingress:
       enabled: false
