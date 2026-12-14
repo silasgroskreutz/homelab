@@ -40,6 +40,12 @@ spec:
     config:
       frontendUrl: "https://sparkyfitness.silasgroskreutz.com"
       adminEmail: "silas.groskreutz@gmail.com"
-      disableSignup: false
+      # Public self-service signup would let any anonymous visitor create an
+      # account on this instance. Maps to SPARKY_FITNESS_DISABLE_SIGNUP=true.
+      # NOTE: with this true, better-auth ALSO rejects admin/create-user
+      # (verified: 400 "Signups are currently disabled by the administrator").
+      # To add a family member, temporarily set disableSignup: false, create
+      # the account, then set it back to true.
+      disableSignup: true
     ingress:
       enabled: false
