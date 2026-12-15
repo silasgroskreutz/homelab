@@ -1,2 +1,19 @@
 __pycache__/
 *.pyc
+
+# Never commit plaintext credentials. Real values live in SOPS-encrypted
+# manifests (apps/staging/*/secret.yaml, apps/staging/*/tunnel-secret.yaml)
+# or in external secret stores.
+#
+# NOTE: already-tracked SOPS manifests are unaffected by these rules (git
+# only applies .gitignore to untracked files), so no exceptions are needed.
+.env
+.env.*
+*.env
+secret.yaml
+secrets.yaml
+tunnel-secret.yaml
+credentials.json
+*.pem
+*.key
+!*.pub

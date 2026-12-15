@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""pre-commit hook: block commits that introduce high-entropy secrets.
+
+Catches plaintext credentials in staged files before they can reach GitHub.
+Matches the failure mode that caused the sparkyfitness tunnel leak: a
+base64 "TunnelSecret:"-style value, or any 40+ char high-entropy token in a
+key that looks secret-bearing.
+
+Install: git config core.hooksPath .githooks
+"""
+import os
+import re
+import subprocess
+import sys
+
+# key names whose values must never be plaintext in git
+SECRET_KEY = re.compile(
+    r"(?i)\b(tunnelsecret|apikey|api_key|password|passwd|secret[_-]?key|"
+    r"client_secret|access[_-]?token|auth[_-]?token|bearer|private[_-]?key|"
+    r"accounttag|tunnelid|encryption_key|db_password|admin_password|"
+    r"credentials)\b\s*[:=]\s*[\"']?([^\s\"',{}]{8,})"
+)
+
+# value shapes that are definitely secret material
+VALUE_SHAPES = [
+    re.compile(r"^[A-Za-z0-9+/]{40,}={0,2}$"),   # base64 blob
+    re.compile(r"^[A-Za-z0-9_-]{40,}$"),          # token / hex-ish
+    re.compile(r"^eyJ[A-Za-z0-9_-]{10,}"),        # JWT
+    re.compile(r"^(gh[pousr]|github_pat|sk-|xox[baprs]-)[A-Za-z0-9_-]{10,}"),
+]
+
+# values that are structure, not secrets (false-positive breakers)
+ALLOW = re.compile(
+    r"(?i)^(https?://|[\w.-]+\.(com|net|org|io|dev|local|localdomain)|"
+    r"\d{4}-\d{2}-\d{2}|true$|false$|null$|\"\"|\{\}|\[\]|"
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$)"  # uuid
+)
+
+# known-benign long strings (SOPS ciphertext lives under data:, and sops keys
+# are matched separately) — plus our own repo markers
+BENIGN = re.compile(r"(?i)^(ENC\[|age-1|-----BEGIN|AKIA[0-9A-Z]{16}$)")
+
+
+def staged_files():
+    try:
+        out = subprocess.run(
+            ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR"],
+            capture_output=True, text=True, check=True).stdout
+    except subprocess.CalledProcessError:
+        return []
+    return [f for f in out.splitlines() if f.strip()]
+
+
+def looks_secret(value):
+    v = value.strip().strip('"').strip("'")
+    if not v or ALLOW.match(v) or BENIGN.match(v):
+        return False
+    if len(v) < 12:
+        return False
+    return any(p.match(v) for p in VALUE_SHAPES)
+
+
+def main():
+    bad = []
+    for path in staged_files():
+        if os.path.islink(path) or not os.path.isfile(path):
+            continue
+        try:
+            if os.path.getsize(path) > 20 * 1024 * 1024:
+                continue
+            with open(path, "rb") as fh:
+                text = fh.read().decode("utf-8", errors="replace")
+        except OSError:
+            continue
+        # skip sops-encrypted payloads: those are ciphertext by design
+        if "sops:" in text and "ENC[" in text:
+            continue
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if len(line) > 4000:
+                continue
+            for m in SECRET_KEY.finditer(line):
+                val = m.group(2)
+                if looks_secret(val):
+                    bad.append((path, lineno, m.group(1)))
+
+    if not bad:
+        return 0
+
+    print("\n\033[1;31m✖ commit BLOCKED — possible plaintext secret detected\033[0m\n")
+    for path, lineno, key in bad:
+        print(f"  {path}:{lineno}  key={key!r}")
+    print("\nFix one of these before committing:")
+    print("  • move the value into a SOPS-encrypted secret, or")
+    print("  • reference it from a Kubernetes Secret / external secret, or")
+    print("  • if this is a false positive, commit with --no-verify and")
+    print("    add an allowlist entry to .githooks/pre-commit\n")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
