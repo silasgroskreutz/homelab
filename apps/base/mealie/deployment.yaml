@@ -4,6 +4,26 @@ metadata:
   name: mealie
 spec:
   replicas: 1
+  # The datastore is a SQLite file on the PVC, so two pods must never hold
+  # it at the same time. A default rolling update starts the new pod
+  # (maxSurge 25% of 1 replica rounds up to 1) BEFORE the old one releases
+  # the ReadWriteOnce volume, giving two writers on one database file.
+  # Worse, the new pod runs the alembic migration on startup while the old
+  # pod is still serving reads and writes against the same file.
+  # maxSurge 0 + maxUnavailable 1 guarantees the old pod fully terminates
+  # before the new one starts.
+  #
+  # This is expressed as RollingUpdate with zero surge rather than
+  # `type: Recreate` because the live Deployment already has
+  # spec.strategy.rollingUpdate populated, and the API server rejects
+  # switching type to Recreate while that field is set
+  # ("may not be specified when strategy `type` is 'Recreate'"). That
+  # rejection fails the whole apps Kustomization, not just this app.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       app: mealie
@@ -18,7 +38,11 @@ spec:
         runAsGroup: 1000
       containers:
         - name: mealie
-          image: ghcr.io/mealie-recipes/mealie:v3.10.2
+          # Upgraded from v3.10.2 (2026-02) to v3.33.0 (2026-12).
+          # v3.33.0 is the release that replaces the vulnerable orjson with
+          # the patched meteorjson fork. v3.31.0 in between carried the
+          # group/household data-access and password-reset security fixes.
+          image: ghcr.io/mealie-recipes/mealie:v3.33.0
           ports:
             - containerPort: 9000
           env:
@@ -26,6 +50,29 @@ spec:
               value: "5"
             - name: ALLOW_FORMAT
               value: "false"
+          readinessProbe:
+            # /api/app/about is public (no auth) and returns 200 with the
+            # running version, so it is the same signal the image's own
+            # HEALTHCHECK uses. Generous failureThreshold because the
+            # container runs the alembic migration on startup.
+            httpGet:
+              path: /api/app/about
+              port: 9000
+            initialDelaySeconds: 15
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            # Same endpoint. initialDelaySeconds is well past the migration
+            # window so a slow migration never gets the pod killed and
+            # restarted mid-upgrade.
+            httpGet:
+              path: /api/app/about
+              port: 9000
+            initialDelaySeconds: 120
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 6
           volumeMounts:
             - name: mealie-data
               mountPath: /app/data
