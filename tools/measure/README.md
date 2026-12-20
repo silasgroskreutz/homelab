@@ -13,6 +13,24 @@ python3 tools/measure/projects_report.py --json           # machine-readable
 Read-only. Opens each board's SQLite file with `file:...?mode=ro`, so it
 never writes to a board and never blocks the live dispatcher.
 
+## Ghost deployment status
+
+`ghost_status.py` is the fast path for "where are we at?" on the Ghost
+deployment. It reads the `ghost-deploy` board AND checks the live cluster,
+so a phase that claims to be done but has no pod behind it is reported as a
+contradiction instead of a green light.
+
+```bash
+python3 tools/measure/ghost_status.py            # human-readable
+python3 tools/measure/ghost_status.py --json     # machine-readable
+python3 tools/measure/ghost_status.py --no-live  # board only, no kubectl/DNS
+```
+
+Runs in about two seconds. The phase briefs that the board cards were built
+from live in `~/.hermes/workspace/ghost-phases/`, and
+`~/.hermes/workspace/ghost-phases/setup-board.sh` rebuilds the board from
+those briefs.
+
 ## What it measures
 
 | Metric | Source | Why it matters |
