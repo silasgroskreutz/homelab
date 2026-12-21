@@ -9,4 +9,5 @@ resources:
   - ghost-mysql-secret.yaml  # ghost-mysql-auth (3 DB keys)
   - secret-smtp.yaml     # ghost-secret (SMTP_PASSWORD)
   - tunnel-secret.yaml   # tunnel-credentials (Cloudflare tunnel, P4)
+  - cloudflare.yaml     # cloudflared Deployment + ConfigMap (P4)
   - ingress.yaml
