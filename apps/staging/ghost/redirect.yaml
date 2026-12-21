@@ -1,0 +1,48 @@
+# Permanent redirect from the old hostname to the new one.
+#
+# Ghost was first published as ghost.silasgroskreutz.com and renamed to
+# blog.silasgroskreutz.com, which reads better to ordinary visitors. The old
+# DNS record still points at this Cloudflare tunnel, so without this it would
+# either 404 or keep serving the old name. A 301 is the correct answer: it
+# tells search engines the content moved.
+#
+# How the path works:
+#   Cloudflare edge (TLS terminates here, *.silasgroskreutz.com covers it)
+#     -> cloudflared tunnel, hostname ghost.silasgroskreutz.com
+#       -> traefik, `web` entrypoint (plain HTTP, inside the cluster)
+#         -> redirectRegex middleware -> 301 to https://blog.silasgroskreutz.com/...
+#
+# The new hostname does NOT come through Traefik: the tunnel points it
+# straight at the ghost Service. This rule only covers the OLD name.
+#
+# No TLS certificate is needed for the old host - the redirect is generated
+# on plain HTTP inside the cluster, and the browser is sent to the new
+# https:// URL. cert-manager only ever issued ghost-tls for blog.*.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: ghost-to-blog-redirect
+  namespace: ghost
+spec:
+  redirectRegex:
+    regex: ^https?://ghost\.silasgroskreutz\.com(/.*)?$
+    replacement: https://blog.silasgroskreutz.com${1}
+    permanent: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: ghost-old-hostname
+  namespace: ghost
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: Host(`ghost.silasgroskreutz.com`)
+      middlewares:
+        - name: ghost-to-blog-redirect
+          namespace: ghost
+  middlewares:
+    - name: ghost-to-blog-redirect
+      namespace: ghost

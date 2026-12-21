@@ -10,6 +10,7 @@ resources:
   - secret-smtp.yaml     # ghost-secret (SMTP_PASSWORD)
   - tunnel-secret.yaml   # tunnel-credentials (Cloudflare tunnel, P4)
   - cloudflare.yaml     # cloudflared Deployment (P4)
+  - redirect.yaml       # 301 from the old hostname to blog. (rename)
   - ingress.yaml
 # The cloudflared tunnel config comes through a generator, not an inline
 # ConfigMap, so the ConfigMap name carries a hash of its content. Editing the
