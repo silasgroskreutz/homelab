@@ -6,7 +6,7 @@ resources:
   - ../../base/ghost
   - helmrelease.yaml
   # SOPS-encrypted. Flux decrypts with the cluster's age key.
-  - secret.yaml          # ghost-mysql-auth (3 DB keys)
+  - ghost-mysql-secret.yaml  # ghost-mysql-auth (3 DB keys)
   - secret-smtp.yaml     # ghost-secret (SMTP_PASSWORD)
   - tunnel-secret.yaml   # tunnel-credentials (Cloudflare tunnel, P4)
   - ingress.yaml
