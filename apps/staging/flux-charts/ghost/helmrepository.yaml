@@ -1,0 +1,10 @@
+# The official Ghost Helm chart repository (helmforge). Chart `ghost`
+# 1.3.6, appVersion 6.81.2. Bundled subchart: MySQL 8.4.11.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: ghost
+  namespace: flux-system
+spec:
+  interval: 24h
+  url: https://repo.helmforge.dev

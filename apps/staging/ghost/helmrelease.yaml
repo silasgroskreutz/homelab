@@ -1,0 +1,69 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: ghost
+  namespace: ghost
+spec:
+  interval: 10m
+  timeout: 10m
+  chartRef:
+    kind: HelmChart
+    name: ghost
+    namespace: flux-system
+  install:
+    createNamespace: false
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  driftDetection:
+    mode: enabled
+  values:
+    nameOverride: ghost
+    fullnameOverride: ghost
+    ghost:
+      url: https://ghost.silasgroskreutz.com
+      # security.staffDeviceVerification is ON by default in Ghost 6.x and
+      # emails a code on new-device login. With SMTP not yet proven that code
+      # never arrives and locks the admin out, so it is off here and flips to
+      # true in P5 once mail is verified.
+      extraEnv:
+        - name: security__staffDeviceVerification
+          value: "false"
+        - name: mail__transport
+          value: SMTP
+        - name: mail__options__host
+          value: smtp.mail.me.com
+        - name: mail__options__port
+          value: "587"
+        - name: mail__options__secure
+          value: "false"
+        - name: mail__options__auth__user
+          value: silasgroskreutz@icloud.com
+        - name: mail__options__auth__pass
+          valueFrom:
+            secretKeyRef:
+              name: ghost-secret
+              key: SMTP_PASSWORD
+    # Bundled MySQL 8.4.11 subchart. Auth is FLAT (not Bitnami-nested) and
+    # the secret must be named exactly <release>-mysql-auth = ghost-mysql-auth.
+    mysql:
+      enabled: true
+      auth:
+        existingSecret: ghost-mysql-auth
+        existingSecretRootPasswordKey: mysql-root-password
+        existingSecretUserPasswordKey: mysql-user-password
+        existingSecretReplicationPasswordKey: mysql-replication-password
+        database: ghost
+        username: ghost
+      standalone:
+        persistence:
+          size: 8Gi
+          retentionPolicy:
+            whenDeleted: Retain
+    # Content PVC (uploads/themes), independent of MySQL.
+    persistence:
+      enabled: true
+      size: 10Gi
