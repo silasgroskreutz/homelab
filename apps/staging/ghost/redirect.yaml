@@ -43,6 +43,7 @@ spec:
       middlewares:
         - name: ghost-to-blog-redirect
           namespace: ghost
-  middlewares:
-    - name: ghost-to-blog-redirect
-      namespace: ghost
+      # No service: this route only issues a redirect. Traefik's CRD provider
+      # runs with allowEmptyServices=true, so a route without a backend is
+      # accepted.
+      services: []
