@@ -9,5 +9,15 @@ resources:
   - ghost-mysql-secret.yaml  # ghost-mysql-auth (3 DB keys)
   - secret-smtp.yaml     # ghost-secret (SMTP_PASSWORD)
   - tunnel-secret.yaml   # tunnel-credentials (Cloudflare tunnel, P4)
-  - cloudflare.yaml     # cloudflared Deployment + ConfigMap (P4)
+  - cloudflare.yaml     # cloudflared Deployment (P4)
   - ingress.yaml
+# The cloudflared tunnel config comes through a generator, not an inline
+# ConfigMap, so the ConfigMap name carries a hash of its content. Editing the
+# hostname then changes the Deployment's pod template and rolls the pods -
+# without this, the tunnel keeps serving the previous hostname.
+configMapGenerator:
+  - name: cloudflared
+    files:
+      - config.yaml=cloudflared-config.yaml
+generatorOptions:
+  disableNameSuffixHash: false

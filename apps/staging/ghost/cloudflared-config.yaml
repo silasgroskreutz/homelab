@@ -1,0 +1,28 @@
+# Cloudflared tunnel configuration for ghost.
+#
+# This file is NOT a Kubernetes manifest on its own - it is mounted into the
+# cloudflared Deployment via a kustomize configMapGenerator (see
+# kustomization.yaml). The generator appends a content hash to the
+# ConfigMap name, so any edit to this file changes the ConfigMap name, which
+# changes the Deployment's pod template, which makes Kubernetes roll the
+# cloudflared pods. That matters: the tunnel reads its ingress rules once at
+# startup, so a ConfigMap edit without a restart leaves the pods serving the
+# PREVIOUS hostname and the new one 404s.
+#
+# The tunnel is locally-managed (config_src: local), so these ingress rules
+# are the source of truth for what the tunnel serves.
+#
+# The Service is `ghost` (P1 set fullnameOverride: ghost), port 80 - not
+# ghost-ghost:2368.
+tunnel: ghost
+
+credentials-file: /etc/cloudflared/creds/credentials.json
+
+metrics: 0.0.0.0:2000
+no-autoupdate: true
+
+ingress:
+- hostname: blog.silasgroskreutz.com
+  service: http://ghost:80
+
+- service: http_status:404

@@ -3,8 +3,15 @@
 # The `ghost` tunnel (e86a90d6-2f4b-4d61-b575-fccf048fd17e) already exists in
 # Cloudflare but was inactive - no cloudflared was running it. This mirrors the
 # karakeep pattern (apps/staging/karakeep/cloudflare.yaml): a locally-managed
-# tunnel (config_src: local), so the ingress rules live in this ConfigMap rather
+# tunnel (config_src: local), so the ingress rules live in a ConfigMap rather
 # than the Cloudflare dashboard, keeping them under GitOps.
+#
+# The tunnel configuration itself lives in cloudflared-config.yaml and is
+# mounted through a kustomize configMapGenerator (see kustomization.yaml), so
+# editing the hostname rolls these pods. Do NOT inline the ConfigMap here:
+# an inline ConfigMap has no content hash, so a hostname change would leave
+# the cloudflared pods serving the OLD hostname and the new one would 404
+# (which is exactly what happened on the ghost->blog rename).
 #
 # The Service is `ghost` (P1 set fullnameOverride: ghost), port 80 - not
 # ghost-ghost:2368.
@@ -51,25 +58,3 @@ spec:
       - name: config
         configMap:
           name: cloudflared
-          items:
-          - key: config.yaml
-            path: config.yaml
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: cloudflared
-data:
-  config.yaml: |
-    tunnel: ghost
-
-    credentials-file: /etc/cloudflared/creds/credentials.json
-
-    metrics: 0.0.0.0:2000
-    no-autoupdate: true
-
-    ingress:
-    - hostname: blog.silasgroskreutz.com
-      service: http://ghost:80
-
-    - service: http_status:404
