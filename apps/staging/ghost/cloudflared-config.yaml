@@ -25,4 +25,11 @@ ingress:
 - hostname: blog.silasgroskreutz.com
   service: http://ghost:80
 
+# The old hostname still has a DNS record and its CNAME points at this
+# tunnel, so it is kept serving here. Ghost redirects any request whose Host
+# is not its configured ghost.url, so this lands the visitor on
+# blog.silasgroskreutz.com instead of a 404.
+- hostname: ghost.silasgroskreutz.com
+  service: http://ghost:80
+
 - service: http_status:404
