@@ -3,6 +3,21 @@ kind: Kustomization
 namespace: navidrome
 resources:
   - ../../base/navidrome
+  # SOPS-encrypted. Flux decrypts it with the cluster's age key.
   - secret.yaml
+  # cloudflared Deployment for the navidrome tunnel.
   - cloudflare.yaml
+  # 301 from the old hostname (navidrome.*) to the canonical one (music.*).
+  - redirect.yaml
+  # Traefik ingress for the canonical hostname, with cert-manager's cert.
   - ingress.yaml
+# The cloudflared tunnel config comes through a generator, not an inline
+# ConfigMap, so the ConfigMap name carries a hash of its content. Editing the
+# hostname then changes the Deployment's pod template and rolls the pods -
+# without this, the tunnel keeps serving the previous hostname.
+configMapGenerator:
+  - name: cloudflared
+    files:
+      - config.yaml=cloudflared-config.yaml
+generatorOptions:
+  disableNameSuffixHash: false

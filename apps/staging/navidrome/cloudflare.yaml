@@ -1,3 +1,24 @@
+# Cloudflared tunnel for navidrome.
+#
+# Mirrors the ghost pattern (apps/staging/ghost/cloudflare.yaml): a
+# locally-managed tunnel (config_src: local), so the ingress rules live in a
+# ConfigMap rather than the Cloudflare dashboard, keeping them under GitOps.
+#
+# Why this exists: music.silasgroskreutz.com was a plain DNS A record to
+# 192.168.0.101, so it only resolved inside the house. The Navidrome app on
+# a phone needs to reach it over cellular. Every other public service here
+# already runs through a tunnel.
+#
+# The tunnel configuration itself lives in cloudflared-config.yaml and is
+# mounted through a kustomize configMapGenerator (see kustomization.yaml), so
+# editing the hostname rolls these pods. Do NOT inline the ConfigMap here:
+# an inline ConfigMap has no content hash, so a hostname change would leave
+# the cloudflared pods serving the OLD hostname and the new one would 404.
+#
+# The credentials land in a separate SOPS-encrypted Secret named
+# `tunnel-credentials` (see secret.yaml).
+#
+# The Service is `navidrome`, port 4533 (apps/base/navidrome/service.yaml).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -41,21 +62,3 @@ spec:
         - name: config
           configMap:
             name: cloudflared
-            items:
-              - key: config.yaml
-                path: config.yaml
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: cloudflared
-data:
-  config.yaml: |
-    tunnel: navidrome
-    credentials-file: /etc/cloudflared/creds/credentials.json
-    metrics: 0.0.0.0:2000
-    no-autoupdate: true
-    ingress:
-    - hostname: music.silasgroskreutz.com
-      service: http://navidrome:4533
-    - service: http_status:404

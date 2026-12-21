@@ -1,0 +1,36 @@
+# Cloudflared tunnel configuration for navidrome.
+#
+# This file is NOT a Kubernetes manifest on its own - it is mounted into the
+# cloudflared Deployment via a kustomize configMapGenerator (see
+# kustomization.yaml). The generator appends a content hash to the
+# ConfigMap name, so any edit to this file changes the ConfigMap name, which
+# changes the Deployment's pod template, which makes Kubernetes roll the
+# cloudflared pods. That matters: the tunnel reads its ingress rules once at
+# startup, so a ConfigMap edit without a restart leaves the pods serving the
+# PREVIOUS hostname and the new one 404s.
+#
+# The tunnel is locally-managed (config_src: local), so these ingress rules
+# are the source of truth for what the tunnel serves.
+#
+# The Service is `navidrome`, port 4533 (apps/base/navidrome/service.yaml).
+#
+# The OLD hostname still has a DNS record and its CNAME points at this
+# tunnel, so it is kept serving here - but through Traefik's `web`
+# entrypoint, where the navidrome-to-music-redirect middleware answers with a
+# 301 to the new name. Pointing it at the navidrome Service instead would
+# just keep serving the old name, which is softer than a real redirect.
+tunnel: navidrome
+
+credentials-file: /etc/cloudflared/creds/credentials.json
+
+metrics: 0.0.0.0:2000
+no-autoupdate: true
+
+ingress:
+- hostname: music.silasgroskreutz.com
+  service: http://navidrome:4533
+
+- hostname: navidrome.silasgroskreutz.com
+  service: http://traefik.kube-system.svc.cluster.local:80
+
+- service: http_status:404

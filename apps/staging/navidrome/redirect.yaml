@@ -1,0 +1,53 @@
+# Permanent redirect from the old hostname to the canonical one.
+#
+# Navidrome was first published as navidrome.silasgroskreutz.com and renamed
+# to music.silasgroskreutz.com, which reads better to ordinary visitors and
+# matches the album-art naming everywhere else. The old DNS record still
+# points at this Cloudflare tunnel, so without this it would either 404 or
+# keep serving the old name. A 301 is the correct answer: it tells search
+# engines the content moved.
+#
+# How the path works:
+#   Cloudflare edge (TLS terminates here, *.silasgroskreutz.com covers it)
+#     -> cloudflared tunnel, hostname navidrome.silasgroskreutz.com
+#       -> traefik, `web` entrypoint (plain HTTP, inside the cluster)
+#         -> redirectRegex middleware -> 301 to https://music.silasgroskreutz.com/...
+#
+# The canonical hostname does NOT come through Traefik: the tunnel points it
+# straight at the navidrome Service. This rule only covers the OLD name.
+#
+# No TLS certificate is needed for the old host - the redirect is generated
+# on plain HTTP inside the cluster, and the browser is sent to the new
+# https:// URL. cert-manager only ever issued navidrome-tls for music.*.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: navidrome-to-music-redirect
+  namespace: navidrome
+spec:
+  redirectRegex:
+    regex: ^https?://navidrome\.silasgroskreutz\.com(/.*)?$
+    replacement: https://music.silasgroskreutz.com${1}
+    permanent: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: navidrome-old-hostname
+  namespace: navidrome
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: Host(`navidrome.silasgroskreutz.com`)
+      middlewares:
+        - name: navidrome-to-music-redirect
+          namespace: navidrome
+      # A redirect middleware answers before the backend is ever contacted,
+      # but Traefik's CRD provider still requires a service on the router
+      # ("router must have either a service or child routers"). The navidrome
+      # Service is the safe placeholder: the redirect fires first.
+      services:
+        - name: navidrome
+          port: 4533
