@@ -144,10 +144,10 @@
       "source": "/ghost-content",
       "keep": 2,
       "verify": {
-        "min_files": 5,
+        "min_files": 2,
         "compare_source_files": true
       },
-      "_comment": "DECISION (P7): Ghost content (uploads/themes/data/settings) on the 10Gi PVC. The fresh install has few files, so min_files=5; it grows with uploads. The DB itself is in ghost-db above - this tar is the media/themes/settings tree, not the database."
+      "_comment": "DECISION (P7): Ghost content (uploads/themes/data/settings/logs) on the 10Gi PVC. A fresh install has only a handful of regular files (logs, a public asset), so min_files=2 - enough to fail on an empty or missing datastore, low enough not to reject a legitimate fresh instance. It grows with uploads. The database itself is in ghost-db above; this tar is the media/themes/settings tree, not the database."
     }
   ]
 }
