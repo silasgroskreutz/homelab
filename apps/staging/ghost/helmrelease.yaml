@@ -26,12 +26,13 @@ spec:
     ghost:
       url: https://blog.silasgroskreutz.com
       # security.staffDeviceVerification is ON by default in Ghost 6.x and
-      # emails a code on new-device login. With SMTP not yet proven that code
-      # never arrives and locks the admin out, so it is off here and flips to
-      # true in P5 once mail is verified.
+      # emails a code on new-device login. It was turned OFF only while SMTP
+      # was unproven - an undeliverable code locks the admin out. Mail is
+      # now verified end-to-end through iCloud (Silas confirmed all 5 test
+      # messages plus a password-reset email arrived), so it is back ON.
       extraEnv:
         - name: security__staffDeviceVerification
-          value: "false"
+          value: "true"
         - name: mail__transport
           value: SMTP
         - name: mail__options__host
