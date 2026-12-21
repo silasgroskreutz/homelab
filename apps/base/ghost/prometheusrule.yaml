@@ -1,0 +1,64 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ghost-alerts
+  namespace: ghost
+  labels:
+    app: ghost
+    app.kubernetes.io/name: ghost
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: ghost.rules
+      rules:
+        # Ghost pod not ready -> the app is down or stuck starting.
+        - alert: GhostPodUnhealthy
+          expr: |
+            kube_pod_status{phase="Running"} != 1
+            and on (namespace, pod)
+            kube_pod_info{namespace="ghost", label_app="ghost"}
+          for: 5m
+          labels:
+            severity: warning
+            app: ghost
+          annotations:
+            summary: "Ghost pod is not Ready"
+            description: "A ghost pod has been not-ready for more than 5 minutes. Check `kubectl -n ghost logs deploy/ghost` and `kubectl -n ghost get pods`."
+
+        # Ghost deployment scaled to zero ready replicas -> fully unavailable.
+        - alert: GhostUnavailable
+          expr: |
+            kube_deployment_status_ready_replicas{namespace="ghost", deployment="ghost"} == 0
+            and
+            kube_deployment_spec_replicas{namespace="ghost", deployment="ghost"} > 0
+          for: 5m
+          labels:
+            severity: critical
+            app: ghost
+          annotations:
+            summary: "Ghost has zero ready replicas"
+            description: "The ghost deployment is configured but has no ready pods for 5 minutes. Ghost is unavailable."
+
+        # Backup CronJob started a job that failed.
+        - alert: GhostBackupFailing
+          expr: |
+            increase(kube_job_failed{namespace="backup", job_name=~"ghost-backup-.*"}[30m]) > 0
+          for: 0m
+          labels:
+            severity: warning
+            app: ghost
+          annotations:
+            summary: "Ghost backup job failed"
+            description: "A ghost-backup CronJob job failed. Check `kubectl -n backup jobs` and the pod logs; the NAS artifact may be stale."
+
+        # No successful ghost backup in the last 26h (schedule is daily).
+        - alert: GhostBackupStale
+          expr: |
+            time() - kube_cronjob_status_last_successful_time{namespace="backup", cronjob="ghost-backup"} > 26 * 3600
+          for: 10m
+          labels:
+            severity: warning
+            app: ghost
+          annotations:
+            summary: "Ghost backup is stale (>26h)"
+            description: "No successful ghost-backup run in over 26 hours. The NAS backup may be broken or the CronJob suspended."
