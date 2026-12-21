@@ -43,7 +43,10 @@ spec:
       middlewares:
         - name: ghost-to-blog-redirect
           namespace: ghost
-      # No service: this route only issues a redirect. Traefik's CRD provider
-      # runs with allowEmptyServices=true, so a route without a backend is
-      # accepted.
-      services: []
+      # A redirect middleware answers before the backend is ever contacted,
+      # but Traefik's CRD provider still requires a service on the router
+      # ("router must have either a service or child routers"). The ghost
+      # Service is the safe placeholder: the redirect fires first.
+      services:
+        - name: ghost
+          port: 80
