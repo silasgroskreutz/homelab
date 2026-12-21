@@ -515,7 +515,7 @@ def stage_mysqldump(app: dict, workdir: str) -> str:
         "mysqldump",
         "-h", app["host"],
         "-P", str(app.get("port", 3306)),
-        "-U", app["user"],
+        "-u", app["user"],
         "--single-transaction",
         "--quick",
         "--routines",
