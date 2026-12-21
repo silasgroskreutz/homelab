@@ -8,13 +8,15 @@
 # The base image ships NO python3, so it is installed here, at build time.
 # The pod runs as UID 1000 and cannot install anything at runtime.
 #
+# default-mysql-client provides mysqldump for the "mysqldump" kind (Ghost).
+#
 # Build and push (from a machine that can reach the internal registry):
-#   docker build -t 192.168.0.101:5000/homelab-backup:1.0.0 tools/backup
-#   docker push 192.168.0.101:5000/homelab-backup:1.0.0
+#   docker build -t 192.168.0.101:5000/homelab-backup:1.1.0 tools/backup
+#   docker push 192.168.0.101:5000/homelab-backup:1.1.0
 FROM pgvector/pgvector:pg18
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends python3 \
+    && apt-get install -y --no-install-recommends python3 default-mysql-client \
     && rm -rf /var/lib/apt/lists/*
 
 # UID 1000 / GID 0 is required by the CIFS share: /mnt/nas-roms is mounted

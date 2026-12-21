@@ -11,4 +11,5 @@ resources:
   - cronjob-navidrome.yaml
   - cronjob-bookorbit.yaml
   - cronjob-karakeep.yaml
+  - cronjob-ghost.yaml
   - serviceaccount-bookorbit.yaml

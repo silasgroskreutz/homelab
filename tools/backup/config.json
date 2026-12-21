@@ -127,6 +127,27 @@
         "compare_source_files": true
       },
       "_comment": "DECISION (karakeep migration): the assets tree is the 79 MB of uploaded images/PDFs that the bookmark rows reference. It is DERIVED from the uploads in principle, but the original files are not stored anywhere else - the assets/ directory on the PVC is the only copy - so it is backed up. keep=2 because of the size."
+    },
+    {
+      "name": "ghost-db",
+      "kind": "mysqldump",
+      "host": "ghost-mysql.ghost.svc.cluster.local",
+      "port": 3306,
+      "user": "ghost",
+      "database": "ghost",
+      "keep": 3,
+      "_comment": "DECISION (P7): Ghost's posts, settings and members live in MySQL, not the content PVC, so the content tar alone would not protect the blog. mysqldump --single-transaction gives a consistent snapshot without stopping the app. Password comes from MYSQL_PWD in the backup namespace (ghost-mysql-auth is namespaced to `ghost` and a backup CronJob in `backup` cannot read it). Verified: dump carries CREATE TABLE for the ghost schema."
+    },
+    {
+      "name": "ghost-content",
+      "kind": "tar",
+      "source": "/ghost-content",
+      "keep": 2,
+      "verify": {
+        "min_files": 5,
+        "compare_source_files": true
+      },
+      "_comment": "DECISION (P7): Ghost content (uploads/themes/data/settings) on the 10Gi PVC. The fresh install has few files, so min_files=5; it grows with uploads. The DB itself is in ghost-db above - this tar is the media/themes/settings tree, not the database."
     }
   ]
 }

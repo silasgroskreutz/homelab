@@ -501,6 +501,47 @@ def stage_pgdump(app: dict, workdir: str) -> str:
     return work
 
 
+def stage_mysqldump(app: dict, workdir: str) -> str:
+    """mysqldump into a local file and verify it contains real schema.
+
+    Mirrors stage_pgdump: the password must already be in the environment
+    (MYSQL_PWD, from a Secret). The dump is verified by requiring non-zero
+    size and at least one CREATE TABLE, so a dump of an empty or wrong
+    database fails loudly instead of publishing an empty artifact.
+    """
+    name = app["name"]
+    work = os.path.join(workdir, f"{name}.sql")
+    cmd = [
+        "mysqldump",
+        "-h", app["host"],
+        "-P", str(app.get("port", 3306)),
+        "-U", app["user"],
+        "--single-transaction",
+        "--quick",
+        "--routines",
+        "--triggers",
+        "--no-tablespaces",
+        app["database"],
+    ]
+    # MYSQL_PWD must already be in the environment (from a Secret).
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        fail(f"{name}: mysqldump failed rc={result.returncode}: {result.stderr.strip()}")
+
+    size = os.path.getsize(work)
+    if size == 0:
+        fail(f"{name}: mysqldump produced a 0-byte file")
+
+    # Verify the dump actually carries schema, not just a header/errors.
+    with open(work) as handle:
+        body = handle.read()
+    if "CREATE TABLE" not in body:
+        fail(f"{name}: mysqldump output has no CREATE TABLE - refusing to publish")
+    tables = body.count("CREATE TABLE")
+    log(f"verify: {name} mysqldump_ok tables={tables} bytes={size}")
+    return work
+
+
 def stage_navidrome(app: dict, workdir: str) -> str:
     """Use Navidrome's own backup CLI, which is the upstream-supported path.
 
@@ -1107,6 +1148,9 @@ def main() -> None:
         elif kind == "pgdump":
             work = stage_pgdump(app, workdir)
             suffix = ".dump"
+        elif kind == "mysqldump":
+            work = stage_mysqldump(app, workdir)
+            suffix = ".sql"
         elif kind == "navidrome":
             work = stage_navidrome(app, workdir)
             suffix = ".db"

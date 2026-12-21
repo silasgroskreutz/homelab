@@ -1,0 +1,93 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ghost-backup
+spec:
+  # 03:27 every day. Ghost's two artifacts are the MySQL dump (posts,
+  # settings, members - the actual blog) and the content PVC tree
+  # (uploads/themes/settings). It sits clear of Linkding (00:37),
+  # BookOrbit (02:17), karakeep (01:53), changedetection (04:23) and
+  # navidrome (05:43), so no two backups share the CIFS minute.
+  schedule: "27 3 * * *"
+  timeZone: "America/Chicago"
+  # Forbid guards this job against itself.
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      ttlSecondsAfterFinished: 3600
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            # Mandatory for the CIFS share, see the changedetection job.
+            runAsUser: 1000
+            runAsGroup: 0
+            fsGroup: 1000
+          containers:
+            - name: backup
+              # Pinned to the image that carries the mysqldump kind (1.1.0).
+              image: 192.168.0.101:5000/homelab-backup@sha256:8db9bab1ba268fdb58b3919618247562b522fa076063cd7984cf2ca11db4be8f
+              imagePullPolicy: IfNotPresent
+              # Both artifacts in one job: the DB dump and the content
+              # tar, back to back, so they describe the same point in time
+              # instead of drifting across two runs.
+              command: ["python3", "/scripts/backup.py", "--config", "/scripts/config.json", "--only", "ghost-db", "--only", "ghost-content"]
+              env:
+                # The MySQL user password. It lives in a SOPS-encrypted
+                # Secret in the `backup` namespace because Kubernetes
+                # Secrets are namespace-scoped and the backup CronJob
+                # cannot read ghost-mysql-auth out of the `ghost`
+                # namespace. Same value as the live ghost secret.
+                - name: MYSQL_PWD
+                  valueFrom:
+                    secretKeyRef:
+                      name: bookorbit-postgres
+                      key: MYSQL_PWD
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: "1"
+                  memory: 1Gi
+              volumeMounts:
+                - name: nas
+                  mountPath: /backups
+                - name: datastore
+                  # Read-only: the backup must never write to the app's
+                  # live data.
+                  mountPath: /ghost-content
+                  readOnly: true
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+          volumes:
+            - name: nas
+              hostPath:
+                path: /mnt/nas-roms
+                type: Directory
+            - name: datastore
+              # The Ghost content PVC lives in the `ghost` namespace and a
+              # PVC can only be mounted by a pod in the SAME namespace as
+              # the claim. This CronJob lives in the dedicated `backup`
+              # namespace, so the PVC cannot be mounted directly.
+              #
+              # Single-node k3s, local-path provisioner: the volume lives
+              # in a directory on the node and is mounted here read-only.
+              # The path embeds the PVC's UID, so it changes if the PVC is
+              # recreated; the engine then fails loudly on the missing
+              # datastore instead of archiving an empty directory.
+              #
+              # Current value:
+              #   ./tools/backup/datastore-path.sh ghost-content
+              hostPath:
+                path: /var/lib/rancher/k3s/storage/pvc-1ee292c8-8348-4ae9-88a2-60a356b31755_ghost_ghost-content
+                type: Directory
+            - name: scripts
+              configMap:
+                name: backup-scripts
+                defaultMode: 0444
