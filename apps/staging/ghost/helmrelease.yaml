@@ -24,7 +24,7 @@ spec:
     nameOverride: ghost
     fullnameOverride: ghost
     ghost:
-      url: https://ghost.silasgroskreutz.com
+      url: https://blog.silasgroskreutz.com
       # security.staffDeviceVerification is ON by default in Ghost 6.x and
       # emails a code on new-device login. With SMTP not yet proven that code
       # never arrives and locks the admin out, so it is off here and flips to

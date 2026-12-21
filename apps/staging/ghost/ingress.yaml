@@ -10,7 +10,7 @@ metadata:
 spec:
   ingressClassName: traefik
   rules:
-    - host: ghost.silasgroskreutz.com
+    - host: blog.silasgroskreutz.com
       http:
         paths:
           - path: /
@@ -22,5 +22,5 @@ spec:
                   number: 80
   tls:
     - hosts:
-        - ghost.silasgroskreutz.com
+        - blog.silasgroskreutz.com
       secretName: ghost-tls

@@ -69,7 +69,7 @@ data:
     no-autoupdate: true
 
     ingress:
-    - hostname: ghost.silasgroskreutz.com
+    - hostname: blog.silasgroskreutz.com
       service: http://ghost:80
 
     - service: http_status:404
