@@ -40,6 +40,16 @@ spec:
           value: "587"
         - name: mail__options__secure
           value: "false"
+        # The From address MUST be the iCloud address that the SMTP
+        # credential belongs to. iCloud rejects anything else with
+        # "550 5.7.0 From address is not one of your addresses" - without
+        # these, Ghost defaults the From to the admin's own email (the
+        # Gmail) and every send fails. Ghost's own welcome email on setup
+        # is what proved this.
+        - name: mail__from
+          value: silasgroskreutz@icloud.com
+        - name: mail__options__from
+          value: silasgroskreutz@icloud.com
         - name: mail__options__auth__user
           value: silasgroskreutz@icloud.com
         - name: mail__options__auth__pass
