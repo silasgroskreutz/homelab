@@ -34,7 +34,7 @@ HERMES_HOME = Path(os.environ.get("HERMES_HOME", Path.home() / ".hermes"))
 BOARD_ROOT = HERMES_HOME / "kanban" / "boards"
 BOARD_SLUG = "ghost-deploy"
 CLUSTER_CONTEXT = os.environ.get("GHOST_KUBE_CONTEXT", "")
-HOSTNAME = "ghost.silasgroskreutz.com"
+HOSTNAME = "blog.silasgroskreutz.com"
 
 # Phase -> (label, live probe key). A probe key of None means the phase has
 # no live footprint to verify (decision/docs phases).
