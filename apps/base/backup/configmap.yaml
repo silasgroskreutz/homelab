@@ -536,6 +536,10 @@ data:
         if result.returncode != 0:
             fail(f"{name}: mysqldump failed rc={result.returncode}: {result.stderr.strip()}")
 
+        # mysqldump writes to stdout (unlike pg_dump's --file=), so capture it.
+        with open(work, "w") as handle:
+            handle.write(result.stdout)
+
         size = os.path.getsize(work)
         if size == 0:
             fail(f"{name}: mysqldump produced a 0-byte file")
