@@ -50,6 +50,38 @@ spec:
               value: "5"
             - name: ALLOW_FORMAT
               value: "false"
+            # BASE_URL drives the password-reset link that is emailed to the
+            # user. Without it Mealie falls back to "http://localhost:8080"
+            # and the emailed reset link points at the user's own machine, so
+            # the reset flow silently fails even when SMTP works.
+            - name: BASE_URL
+              value: "https://mealie.silasgroskreutz.com"
+            # Outbound email via iCloud SMTP (app-specific password from the
+            # SOPS-encrypted mealie-smtp Secret). Without these, Mealie's
+            # SMTP_ENABLE feature flag is False, EmailService.send_email()
+            # returns False without sending, and the "forgot password" flow
+            # creates a reset token that never reaches the user.
+            #
+            # The From address MUST be the iCloud address the SMTP
+            # credential belongs to - iCloud rejects anything else with
+            # "550 5.7.0 From address is not one of your addresses".
+            - name: SMTP_HOST
+              value: "smtp.mail.me.com"
+            - name: SMTP_PORT
+              value: "587"
+            - name: SMTP_FROM_NAME
+              value: "Mealie"
+            - name: SMTP_FROM_EMAIL
+              value: "silasgroskreutz@icloud.com"
+            - name: SMTP_AUTH_STRATEGY
+              value: "TLS"
+            - name: SMTP_USER
+              value: "silasgroskreutz@icloud.com"
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mealie-smtp
+                  key: SMTP_PASSWORD
           readinessProbe:
             # /api/app/about is public (no auth) and returns 200 with the
             # running version, so it is the same signal the image's own

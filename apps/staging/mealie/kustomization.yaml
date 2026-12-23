@@ -4,4 +4,6 @@ namespace: mealie
 resources:
   - ../../base/mealie
   - secret.yaml
+  # SOPS-encrypted. Flux decrypts these with the cluster's age key.
+  - secret-smtp.yaml
   - cloudflare.yaml
