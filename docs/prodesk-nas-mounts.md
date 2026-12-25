@@ -7,11 +7,16 @@ This is node-level state, NOT managed by Flux. It lives in the node's
 ## The mounts
 
 ```
-//192.168.0.2/public/Books /mnt/nas-books cifs user=AI_bot,pass=<pw>,vers=3.0,_netdev,x-systemd.automount,nofail 0 0
+//192.168.0.2/public/Books /mnt/nas-books cifs credentials=/root/.smbcred_nas,vers=3.0,_netdev,x-systemd.automount,nofail 0 0
 //192.168.0.2/public/Music /mnt/nas/music cifs credentials=/root/.smbcred_nas,vers=3.0,_netdev,x-systemd.automount,nofail 0 0
-//192.168.0.2/public/Books /mnt/nas/books cifs credentials=/root/.smbcred_nas,vers=3.0,_netdev,x-systemd.automount,nofail 0 0
 //192.168.0.2/public /mnt/nas-roms cifs guest,uid=1000,gid=0,forceuid,file_mode=0755,dir_mode=0755,_netdev,x-systemd.automount,nofail 0 0
 ```
+
+There are exactly **three** mounts. `/mnt/nas/books` was a fourth entry that
+mounted the *same* `public/Books` share as `/mnt/nas-books`; it was a duplicate
+with nothing consuming it and was removed on 2026-12-25. Credentials come from
+the root-only file `/root/.smbcred_nas` (mode 600) — never inline in fstab,
+because `/etc/fstab` is world-readable.
 
 `/mnt/nas-roms` must be the **entire** `public` share. `Books`, `Backups`,
 `Music` and `Movies` are siblings of `roms` inside `public`, not children of
@@ -20,7 +25,7 @@ it. BookOrbit mounts `/mnt/nas-roms/Books` and the backup CronJobs write to
 `public/roms`.
 
 `uid=1000,forceuid` on `/mnt/nas-roms` is what lets the BookOrbit container
-(written as uid 1000) write into the share. The other three are read-mostly
+(written as uid 1000) write into the share. The other two are read-mostly
 and stay uid 0.
 
 ## Why `_netdev,x-systemd.automount,nofail`
@@ -104,7 +109,6 @@ Use `systemd-escape --path --suffix=mount` to derive it:
 | path | unit |
 |---|---|
 | `/mnt/nas/music` | `mnt-nas-music.mount` |
-| `/mnt/nas/books` | `mnt-nas-books.mount` |
 | `/mnt/nas-books` | `mnt-nas\x2dbooks.mount` |
 | `/mnt/nas-roms` | `mnt-nas\x2droms.mount` |
 

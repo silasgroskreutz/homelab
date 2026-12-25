@@ -122,12 +122,11 @@ outside the repo in `~/.bookorbit-credentials` (mode 600).
 The library is the NAS share `//192.168.0.2/public`. Two of its
 subdirectories are mounted into the app: `Books` (ebooks) and `audiobooks`.
 
-Prodesk mounts the NAS at four paths:
+Prodesk mounts the NAS at three paths:
 
 | Path | Mount | uid | Writable by the app |
 |---|---|---|---|
 | `/mnt/nas-books` | `//192.168.0.2/public/Books` | 0 | no |
-| `/mnt/nas/books` | `//192.168.0.2/public/Books` | 0 | no |
 | `/mnt/nas-roms` | `//192.168.0.2/public` | 1000 | yes |
 | `/mnt/nas/music` | `//192.168.0.2/public/Music` | 0 | no |
 

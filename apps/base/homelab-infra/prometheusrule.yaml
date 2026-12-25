@@ -1,0 +1,190 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: homelab-infra-alerts
+  namespace: homelab-infra
+  labels:
+    app: homelab-infra
+    app.kubernetes.io/name: homelab-infra
+    # REQUIRED. The Prometheus CR selects PrometheusRules with
+    #   ruleSelector: {matchLabels: {release: kube-prometheus-stack}}
+    # A rule without this label exists in the cluster and is never evaluated.
+    release: kube-prometheus-stack
+spec:
+  groups:
+    # ---------------------------------------------------------------- NAS ---
+    # The automount race: /etc/fstab uses x-systemd.automount, so a NAS path
+    # is an automount STUB until something touches it. If kubelet binds that
+    # stub into a pod sandbox before the real CIFS mount materialises, the pod
+    # holds an empty directory forever (this happened 2026-11-17 and cost
+    # navidrome 34 days of "missing" library).
+    #
+    # node-exporter excludes the autofs filesystem type, so the cifs series
+    # for a mountpoint exists ONLY while the real CIFS mount is in place.
+    # absent() therefore detects exactly the dangerous state.
+    - name: nas.rules
+      rules:
+        - alert: NasMountMissing
+          expr: |
+            (
+              absent(node_filesystem_size_bytes{mountpoint="/mnt/nas/music", fstype="cifs"})
+              or absent(node_filesystem_size_bytes{mountpoint="/mnt/nas-books", fstype="cifs"})
+              or absent(node_filesystem_size_bytes{mountpoint="/mnt/nas-roms", fstype="cifs"})
+            )
+            and on() (up{job="node-exporter"} == 1)
+          for: 5m
+          labels:
+            severity: critical
+            app: homelab-infra
+          annotations:
+            summary: "NAS mount {{ $labels.mountpoint }} is not a live CIFS mount"
+            description: >-
+              The mountpoint {{ $labels.mountpoint }} has no live CIFS filesystem, so it is
+              still an empty automount stub. Any pod that binds it right now gets an empty
+              directory. Fix the node, not the pod:
+              ssh prodesk 'sudo systemctl start $(systemd-escape --path --suffix=mount {{ $labels.mountpoint }})'
+              then recreate the affected pods so their sandboxes re-resolve the path.
+
+        - alert: NasMountDeviceError
+          expr: node_filesystem_device_error{fstype="cifs"} == 1
+          for: 5m
+          labels:
+            severity: critical
+            app: homelab-infra
+          annotations:
+            summary: "CIFS device {{ $labels.device }} is erroring at {{ $labels.mountpoint }}"
+            description: >-
+              node-exporter cannot stat the CIFS device behind {{ $labels.mountpoint }}
+              (device {{ $labels.device }}). The NAS share is likely unreachable or the
+              mount is broken. Check the NAS at 192.168.0.2 and the mount unit on Prodesk.
+
+    # --------------------------------------------------------------- NODE ---
+    - name: node.rules
+      rules:
+        # A reboot is the trigger for the automount race above. This alert says
+        # "the node rebooted, go verify the NAS mounts and the pod binds".
+        - alert: NodeRebootedRecently
+          expr: time() - node_boot_time_seconds < 86400
+          for: 5m
+          labels:
+            severity: warning
+            app: homelab-infra
+          annotations:
+            summary: "Prodesk rebooted in the last 24h"
+            description: >-
+              The node booted less than 24h ago. If the NAS mounts were not established
+              before kubelet created the sandboxes, pods can be holding an empty bind.
+              Verify the mount table and the pod-side device IDs:
+              ssh prodesk 'mount | grep nas' and
+              kubectl exec -n navidrome deploy/navidrome -- stat -c %d /music
+
+        # The exporter is the source for every NAS alert above. If it is down
+        # those alerts go silent, so it gets its own alert.
+        - alert: NodeExporterDown
+          expr: up{job="node-exporter"} == 0
+          for: 10m
+          labels:
+            severity: critical
+            app: homelab-infra
+          annotations:
+            summary: "node-exporter is not reporting from {{ $labels.instance }}"
+            description: >-
+              Prometheus cannot scrape node-exporter, so every NAS/filesystem alert is
+              blind right now. Check the DaemonSet in the monitoring namespace.
+
+    # ------------------------------------------------------------- BACKUP ---
+    - name: backup.rules
+      rules:
+        # NOTE: this replaces the old `increase(kube_job_failed[30m]) > 0` form,
+        # which can never fire: kube_job_failed is a GAUGE, so increase() on it
+        # returns no series at all. kube_job_status_failed is the metric that
+        # actually reports a failed Job (with reason=BackoffLimitExceeded).
+        - alert: BackupJobFailed
+          expr: kube_job_status_failed{namespace="backup"} > 0
+          for: 0m
+          labels:
+            severity: critical
+            app: homelab-infra
+          annotations:
+            summary: "Backup job {{ $labels.job_name }} failed"
+            description: >-
+              A backup Job in the backup namespace failed (reason {{ $labels.reason }}).
+              The artifact on the NAS is stale. Inspect it with:
+              kubectl -n backup logs job/{{ $labels.job_name }} --tail=50
+
+        # ghost-backup has its own app-scoped rule; excluded here so a stale
+        # ghost backup does not raise two identical notifications.
+        - alert: BackupStale
+          expr: time() - kube_cronjob_status_last_successful_time{namespace="backup", cronjob!="ghost-backup"} > 26 * 3600
+          for: 10m
+          labels:
+            severity: warning
+            app: homelab-infra
+          annotations:
+            summary: "Backup {{ $labels.cronjob }} has not succeeded in over 26h"
+            description: >-
+              The {{ $labels.cronjob }} CronJob has not completed successfully in more
+              than 26 hours. It may be suspended, failing silently, or the NAS write
+              path is broken. Check the CronJob and the NAS.
+
+    # ---------------------------------------------------------------- CERT ---
+    # These need the cert-manager ServiceMonitor to be scraped; without it
+    # Prometheus has no certmanager_* series and the rules stay silent.
+    - name: cert.rules
+      rules:
+        - alert: CertificateExpiringSoon
+          expr: certmanager_certificate_expiration_timestamp_seconds - time() < 21 * 86400
+          for: 1h
+          labels:
+            severity: warning
+            app: homelab-infra
+          annotations:
+            summary: "Certificate {{ $labels.name }} expires in under 21 days"
+            description: >-
+              cert-manager should have renewed this certificate already (it renews at
+              one third of the certificate lifetime). If it did not, renewal is
+              broken and the certificate will expire and take the ingress with it.
+
+        - alert: CertificateRenewalOverdue
+          expr: certmanager_certificate_renewal_timestamp_seconds - time() < 0
+          for: 15m
+          labels:
+            severity: critical
+            app: homelab-infra
+          annotations:
+            summary: "Certificate {{ $labels.name }} renewal is overdue"
+            description: >-
+              The scheduled renewal time for this certificate is in the past and it
+              has still not been renewed. cert-manager is failing to renew; check the
+              cert-manager logs and the Cloudflare API token Secret.
+
+        - alert: CertificateNotReady
+          expr: certmanager_certificate_ready_status{condition="False"} == 1
+          for: 15m
+          labels:
+            severity: critical
+            app: homelab-infra
+          annotations:
+            summary: "Certificate {{ $labels.name }} is not ready"
+            description: >-
+              cert-manager reports this Certificate as not ready. The issuer is
+              refusing it or the DNS-01 challenge is failing. Check the
+              cert-manager controller logs and the Cloudflare API token.
+
+    # -------------------------------------------------------------- TUNNEL ---
+    - name: tunnel.rules
+      rules:
+        # The cloudflared pods are the public edge of half the apps. A flapping
+        # tunnel means the apps are unreachable from the internet.
+        - alert: CloudflaredRestarting
+          expr: increase(kube_pod_container_status_restarts_total{container="cloudflared"}[30m]) > 3
+          for: 10m
+          labels:
+            severity: warning
+            app: homelab-infra
+          annotations:
+            summary: "cloudflared in {{ $labels.namespace }} is restarting repeatedly"
+            description: >-
+              The cloudflared tunnel pod has restarted more than 3 times in the last
+              30 minutes, so the public ingress for {{ $labels.namespace }} is
+              flapping. Check the pod logs for the tunnel credentials.

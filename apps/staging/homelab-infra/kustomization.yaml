@@ -1,0 +1,7 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: homelab-infra
+resources:
+  # Cluster-wide infrastructure alerts: NAS mounts, node, backups, certificates.
+  # These are not owned by any single app, so they live in their own namespace.
+  - ../../base/homelab-infra

@@ -15,7 +15,7 @@ Status: plan written after verification. No cluster changes made yet.
 | StorageClass | only `local-path` (rancher.io/local-path) — no NFS/Ceph |
 | GPU | Intel iGPU present: `/dev/dri/card1`, `/dev/dri/renderD128` |
 | NAS | 192.168.0.2, **SMB/CIFS 445 open, NFS 2049 closed** |
-| NAS mounts on prodesk1 | `/mnt/nas-roms` (cifs, uid=1000 forceuid), `/mnt/nas/books`, `/mnt/nas/music`, `/mnt/nas-books` |
+| NAS mounts on prodesk1 | `/mnt/nas-roms` (cifs, uid=1000 forceuid), `/mnt/nas/music`, `/mnt/nas-books` |
 | Ingress | Traefik `ingresscontroller` ready |
 | TLS | cert-manager `letsencrypt-prod` active (ClusterIssuer) |
 | CF API | `cfat_` token works on `/accounts/{id}/tunnels` (tunnel CRUD) — **fails** `/user/tokens/verify`; DNS write needs a `cfut_` token (cluster secret `cert-manager/cloudflare-api-token` holds one) |

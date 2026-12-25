@@ -40,9 +40,15 @@ spec:
             description: "The ghost deployment is configured but has no ready pods for 5 minutes. Ghost is unavailable."
 
         # Backup CronJob started a job that failed.
+        #
+        # kube_job_status_failed, NOT increase(kube_job_failed[30m]).
+        # kube_job_failed is a GAUGE, so increase() over it returns no series
+        # at all and this alert could never fire. kube_job_status_failed is
+        # the metric that actually reports a failed Job (value 1 with
+        # reason="BackoffLimitExceeded").
         - alert: GhostBackupFailing
           expr: |
-            increase(kube_job_failed{namespace="backup", job_name=~"ghost-backup-.*"}[30m]) > 0
+            kube_job_status_failed{namespace="backup", job_name=~"ghost-backup-.*"} > 0
           for: 0m
           labels:
             severity: warning

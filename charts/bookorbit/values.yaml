@@ -112,7 +112,7 @@ persistence:
   # The book library lives on the NAS (//192.168.0.2/public/Books).
   #
   # Prodesk mounts that share twice:
-  #   /mnt/nas/books   - uid=0 (root), NOT writable by the app's uid
+  #   /mnt/nas-books   - uid=0 (root), NOT writable by the app's uid
   #   /mnt/nas-roms    - uid=1000, forceuid  -> /mnt/nas-roms/Books
   #
   # The two paths are byte-identical (verified by md5); only the second mount

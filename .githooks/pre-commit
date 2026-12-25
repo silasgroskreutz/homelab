@@ -21,6 +21,22 @@ SECRET_KEY = re.compile(
     r"credentials)\b\s*[:=]\s*[\"']?([^\s\"',{}]{8,})"
 )
 
+# ntfy topic names. The topic IS the credential: anyone who knows it can
+# post to (and read) the alert channel. It never appears as a key=value pair,
+# so SECRET_KEY above does not catch it -- it only shows up inside a URL.
+# This repo is PUBLIC, so a topic in a tracked file is a live leak.
+NTFY_TOPIC = re.compile(
+    r"ntfy\.sh/([A-Za-z0-9][A-Za-z0-9_-]{5,})"
+)
+
+# ntfy's own documentation paths and other public ntfy URLs that are NOT
+# topics -- these are safe to reference.
+NTFY_ALLOW = re.compile(
+    r"(?i)^(docs|status|download|publish|login|app|help|about|privacy|terms|"
+    r"static|assets|favicon\.ico|robots\.txt)$"
+)
+
+
 # value shapes that are definitely secret material
 VALUE_SHAPES = [
     re.compile(r"^[A-Za-z0-9+/]{40,}={0,2}$"),   # base64 blob
@@ -82,6 +98,11 @@ def main():
                 val = m.group(2)
                 if looks_secret(val):
                     bad.append((path, lineno, m.group(1)))
+            for m in NTFY_TOPIC.finditer(line):
+                topic = m.group(1)
+                if NTFY_ALLOW.match(topic):
+                    continue
+                bad.append((path, lineno, "ntfy topic"))
 
     if not bad:
         return 0

@@ -1,0 +1,32 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: cert-manager-service-monitor
+  labels:
+    # REQUIRED. The Prometheus CR selects ServiceMonitors with
+    #   serviceMonitorSelector: {matchLabels: {release: kube-prometheus-stack}}
+    # A ServiceMonitor without this label is silently ignored: no scrape job
+    # is generated and no certmanager_* metric ever reaches Prometheus.
+    release: kube-prometheus-stack
+    app: cert-manager
+    app.kubernetes.io/name: cert-manager
+    app.kubernetes.io/instance: cert-manager
+spec:
+  namespaceSelector:
+    matchNames:
+      - cert-manager
+  selector:
+    matchLabels:
+      app: cert-manager
+  endpoints:
+    # cert-manager's own metrics Service. The port is named
+    # "tcp-prometheus-servicemonitor" and serves the standard exposition
+    # format on /metrics.
+    #
+    # scheme MUST be http: the controller's metrics endpoint is plaintext
+    # HTTP on 9402. Scraping it as https returns nothing at all.
+    - port: tcp-prometheus-servicemonitor
+      path: /metrics
+      scheme: http
+      interval: 30s
+      scrapeTimeout: 10s

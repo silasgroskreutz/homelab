@@ -36,6 +36,19 @@ spec:
           kind: PrometheusRule
   values:
     defaultRules:
+      disabled:
+        # This alert can NEVER fire on this node: the node-exporter systemd
+        # collector needs a dbus connection, and this host's AppArmor policy
+        # refuses it ("An AppArmor policy prevents this sender from sending
+        # this message to this recipient ... member=Hello"). The metric
+        # node_systemd_unit_state is therefore ABSENT from Prometheus and the
+        # rule is dead weight.
+        #
+        # Disabling the individual alert is safe here (unlike the groups
+        # below): the node-exporter group holds 24 other alerts, so the
+        # rendered group still has a non-empty rules array and the CRD
+        # accepts it.
+        NodeSystemdServiceFailed: true
       rules:
         # k3s runs the controller-manager, scheduler and kube-proxy inside the
         # apiserver process, so there are no endpoints to scrape and these

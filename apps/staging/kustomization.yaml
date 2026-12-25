@@ -16,4 +16,6 @@ resources:
   - backup
   - cert-manager
   - hermes-dashboard
+  # Cluster-wide infrastructure alerts (NAS mounts, node, backups, certs).
+  - homelab-infra
   - kitchenowl-test

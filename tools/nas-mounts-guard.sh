@@ -45,7 +45,10 @@
 #   cluster from booting.
 set -u
 
-PATHS="/mnt/nas/music /mnt/nas/books /mnt/nas-books /mnt/nas-roms"
+# The three NAS mount points that actually exist on the node.
+# /mnt/nas/books was a DUPLICATE mount of the same Books share as
+# /mnt/nas-books and was removed on 2026-12-25 (nothing consumed it).
+PATHS="/mnt/nas/music /mnt/nas-books /mnt/nas-roms"
 DEADLINE=$(( $(date +%s) + 120 ))
 
 for p in $PATHS; do

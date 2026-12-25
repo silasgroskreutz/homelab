@@ -3,3 +3,6 @@ kind: Kustomization
 namespace: cert-manager
 resources:
   - secret.yaml
+  # Scrapes cert-manager's own metrics so the certificate expiry/renewal
+  # alerts in apps/base/homelab-infra have data to evaluate against.
+  - service-monitor.yaml
