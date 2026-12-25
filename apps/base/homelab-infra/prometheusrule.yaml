@@ -63,8 +63,15 @@ spec:
       rules:
         # A reboot is the trigger for the automount race above. This alert says
         # "the node rebooted, go verify the NAS mounts and the pod binds".
+        #
+        # The window is ONE hour, not 24. The race window is measured in
+        # minutes after boot (kubelet recreates sandboxes within ~1 min of
+        # k3s coming up, while the CIFS mount needs ~6 min to materialise),
+        # so one hour is generous. A 24h window would re-notify every
+        # repeat_interval (4h) for a full day -- six ntfy warnings for one
+        # reboot, which is how alerting trains people to ignore it.
         - alert: NodeRebootedRecently
-          expr: time() - node_boot_time_seconds < 86400
+          expr: time() - node_boot_time_seconds < 3600
           for: 5m
           labels:
             severity: warning
