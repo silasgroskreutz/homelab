@@ -4,6 +4,5 @@ namespace: linkding
 resources: 
   - ../../base/linkding
   - cloudflare.yaml 
-  - test-secret.yaml
   - secret.yaml
   - ingress.yaml

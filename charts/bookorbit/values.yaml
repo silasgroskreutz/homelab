@@ -159,7 +159,7 @@ cloudflare:
   service: http://bookorbit:3000
   credentialsSecretName: tunnel-credentials
   replicas: 2
-  image: cloudflare/cloudflared:latest
+  image: cloudflare/cloudflared:2026.12.2
   resources:
     requests:
       cpu: 10m

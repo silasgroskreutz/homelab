@@ -24,7 +24,7 @@ spec:
     spec:
       containers:
       - name: cloudflared
-        image: cloudflare/cloudflared:latest
+        image: cloudflare/cloudflared:2026.12.2
         args:
         - tunnel
         - --config
@@ -32,10 +32,17 @@ spec:
         - run
         livenessProbe:
           httpGet:
+            # /ready reports whether this connector currently holds an edge
+            # connection. The probe is deliberately tolerant: with
+            # failureThreshold 1 and the default 1s timeout, a single sub-second
+            # hiccup restarted a healthy connector (76-126 restarts/namespace).
+            # 3 failures at 10s/5s timeout tolerates blips but still recycles a
+            # genuinely wedged connector.
             path: /ready
             port: 2000
-          failureThreshold: 1
-          initialDelaySeconds: 10
+          failureThreshold: 3
+          timeoutSeconds: 5
+          initialDelaySeconds: 30
           periodSeconds: 10
         volumeMounts:
         - name: config

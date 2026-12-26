@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
       - name: cloudflared
-        image: cloudflare/cloudflared:latest
+        image: cloudflare/cloudflared:2026.12.2
         args:
         - tunnel
 
@@ -26,12 +26,17 @@ spec:
         - run
         livenessProbe:
           httpGet:
-            # Cloudflared has a /ready endpoint which returns 200 if and only if
-            # it has an active connection to the edge.
+            # /ready reports whether this connector currently holds an edge
+            # connection. The probe is deliberately tolerant: with
+            # failureThreshold 1 and the default 1s timeout, a single sub-second
+            # hiccup restarted a healthy connector (76-126 restarts/namespace).
+            # 3 failures at 10s/5s timeout tolerates blips but still recycles a
+            # genuinely wedged connector.
             path: /ready
             port: 2000
-          failureThreshold: 1
-          initialDelaySeconds: 10
+          failureThreshold: 3
+          timeoutSeconds: 5
+          initialDelaySeconds: 30
           periodSeconds: 10
         volumeMounts:
         - name: config
@@ -80,10 +85,5 @@ data:
     - hostname: linkding.silasgroskreutz.com
       service: http://linkding:9090
 
-    # This rule sends traffic to the built-in hello-world HTTP server. This can help debug connectivity
-    # issues. If hello.example.com resolves and tunnel.example.com does not, then the problem is
-    # in the connection from cloudflared to your local service, not from the internet to cloudflared.
-    - hostname: hello.example.com
-      service: hello_world
     # This rule matches any traffic which didn't match a previous rule, and responds with HTTP 404.
     - service: http_status:404

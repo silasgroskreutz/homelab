@@ -14,5 +14,5 @@ type: application
 # `spec` wrapper from that API, so the fields have to be top-level. The
 # 0.3.0 manifest nested them under `spec:` and the API server rejected it,
 # which stalled the HelmRelease and rolled it back to 0.2.3.
-version: 0.3.1
+version: 0.3.2
 appVersion: "3.8.0"
