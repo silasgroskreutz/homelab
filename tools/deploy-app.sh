@@ -15,6 +15,7 @@
 #   ./deploy-app.sh validate [name]
 #   ./deploy-app.sh deploy <name> [--no-push]
 #   ./deploy-app.sh verify <name>
+#   ./deploy-app.sh catalog          # regenerate the service catalog
 #   ./deploy-app.sh list
 #
 # OPTIONS (scaffold)
@@ -423,6 +424,21 @@ cmd_verify() {
 }
 
 # ---------------------------------------------------------------------------
+# cmd_catalog — regenerate the service catalog (wiki + inventory.json)
+# ---------------------------------------------------------------------------
+cmd_catalog() {
+  local out="${HOMELAB_CATALOG_DIR:-$HOME/.hermes/workspace/homelab-wiki}"
+  blue "=== REGENERATE SERVICE CATALOG ==="
+  python3 "$REPO/tools/measure/service_catalog.py" --out-dir "$out" || die "catalog generation failed"
+  if [ -f "$out/mkdocs.yml" ] && command -v mkdocs >/dev/null 2>&1; then
+    (cd "$out" && mkdocs build --strict >/dev/null 2>&1) \
+      && green "wiki site rebuilt: $out/site" \
+      || warn "mkdocs build failed (site may be stale)"
+  fi
+  green "catalog: $out"
+}
+
+# ---------------------------------------------------------------------------
 cmd_list() {
   echo "apps in repo:"
   for d in "$REPO"/apps/staging/*/; do
@@ -438,8 +454,9 @@ case "${1:-}" in
   scaffold) shift; cmd_scaffold "$@" ;;
   validate) shift; cmd_validate "$@" ;;
   deploy)   shift; cmd_deploy "$@" ;;
-  verify)   shift; cmd_verify "$@" ;;
-  list)     cmd_list ;;
+  verify)  shift; cmd_verify "$@" ;;
+  catalog) shift; cmd_catalog "$@" ;;
+  list)    cmd_list ;;
   *)
     sed -n '2,60p' "$0" | sed 's/^# \{0,1\}//'
     exit 1 ;;
