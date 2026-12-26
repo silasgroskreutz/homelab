@@ -6,3 +6,4 @@ resources:
   - cloudflare.yaml 
   - secret.yaml
   - ingress.yaml
+  - redirect.yaml

@@ -1,0 +1,66 @@
+# Permanent redirect from the legacy hostname to the canonical one.
+#
+# Linkding was first published as lds.silasgroskreutz.com (Oct 2025) and
+# renamed to linkding.silasgroskreutz.com (Nov 2025), which spells out what
+# the app is. The DNS record for the old name still points at this node, so
+# without this rule it resolves, completes a TLS handshake against Traefik's
+# default certificate and then 404s - a dead end that looks like the app is
+# broken rather than merely renamed. A 301 is the correct answer: it tells
+# browsers and search engines the content moved.
+#
+# How the path works:
+#   Browser -> https://lds.silasgroskreutz.com
+#     -> node LAN address (A record, proxied=false, no Cloudflare edge)
+#       -> traefik, `websecure` entrypoint
+#         -> linkding-tls certificate (covers BOTH names)
+#           -> redirectRegex middleware -> 301 to
+#              https://linkding.silasgroskreutz.com/...
+#
+# Unlike the ghost and navidrome legacy rules, this one DOES need a
+# certificate. Those two hostnames are Cloudflare-proxied CNAMEs, so TLS
+# terminates at the Cloudflare edge and the request arrives inside the
+# cluster as plain HTTP on the `web` entrypoint - no certificate is ever
+# presented to the browser for the old name. `lds` is a plain A record
+# pointing straight at the node, so the browser negotiates TLS with Traefik
+# directly and needs a cert that covers lds.silasgroskreutz.com.
+#
+# That is why lds.silasgroskreutz.com was added to the `tls.hosts` list of
+# the linkding Ingress: cert-manager issues one certificate covering both
+# names, so the canonical hostname keeps working and the legacy one gets a
+# valid handshake before it is redirected.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: lds-to-linkding-redirect
+  namespace: linkding
+spec:
+  redirectRegex:
+    regex: ^https?://lds\.silasgroskreutz\.com(/.*)?$
+    replacement: https://linkding.silasgroskreutz.com${1}
+    permanent: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: lds-old-hostname
+  namespace: linkding
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`lds.silasgroskreutz.com`)
+      middlewares:
+        - name: lds-to-linkding-redirect
+          namespace: linkding
+      # A redirect middleware answers before the backend is ever contacted,
+      # but Traefik's CRD provider still requires a service on the router
+      # ("router must have either a service or child routers"). The linkding
+      # Service is the safe placeholder: the redirect fires first.
+      services:
+        - name: linkding
+          port: 9090
+  tls:
+    secretName: linkding-tls
+    domains:
+      - main: lds.silasgroskreutz.com

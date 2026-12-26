@@ -23,4 +23,9 @@ spec:
   tls:
     - hosts:
         - linkding.silasgroskreutz.com
+        # The legacy hostname lds.silasgroskreutz.com still has a DNS record
+        # pointing at this node. It is served by redirect.yaml, but because it
+        # is a plain A record (no Cloudflare edge) the browser negotiates TLS
+        # with Traefik directly, so the certificate has to cover both names.
+        - lds.silasgroskreutz.com
       secretName: linkding-tls
