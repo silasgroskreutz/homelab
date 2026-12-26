@@ -1508,6 +1508,7 @@ def render_all(catalog, out_dir):
     os.makedirs(docs_dir, exist_ok=True)
     os.makedirs(os.path.join(docs_dir, "apps"), exist_ok=True)
     written = []
+    removed_pages = []
 
     def write(rel, text):
         path = os.path.join(docs_dir, rel)
@@ -1530,6 +1531,21 @@ def render_all(catalog, out_dir):
             continue
         write(f"apps/{ns}.md", render_app_page(catalog, ns, services))
 
+    # Remove app pages left over from an earlier run. Without this, a
+    # namespace that no longer has any services keeps a stale page that
+    # documents workloads which have since been deleted - the wiki then
+    # describes the cluster as it was, which is worse than not having the
+    # page at all. Only files this generator owns are considered.
+    apps_dir = os.path.join(docs_dir, "apps")
+    keep = set(grouped) - set(PLATFORM_NS)
+    for name in sorted(os.listdir(apps_dir)):
+        if not name.endswith(".md"):
+            continue
+        ns = name[:-3]
+        if ns not in keep:
+            os.remove(os.path.join(apps_dir, name))
+            removed_pages.append(f"docs/apps/{name}")
+
     with open(os.path.join(out_dir, "mkdocs.yml"), "w") as fh:
         fh.write(render_mkdocs(catalog))
     written.append("mkdocs.yml")
@@ -1537,7 +1553,7 @@ def render_all(catalog, out_dir):
     with open(os.path.join(out_dir, "inventory.json"), "w") as fh:
         fh.write(json.dumps(catalog, indent=2) + "\n")
     written.append("inventory.json")
-    return written
+    return written, removed_pages
 
 
 def do_check(catalog, out_dir):
@@ -1571,6 +1587,15 @@ def do_check(catalog, out_dir):
     for f in catalog["findings"]:
         if f["title"] not in old_findings:
             drift.append(f"new finding [{f['severity']}] {f['component']}: {f['title']}")
+
+    # Stale app pages on disk: a namespace that no longer has services but
+    # still has a page means the wiki describes workloads that are gone.
+    apps_dir = os.path.join(out_dir, "docs", "apps")
+    if os.path.isdir(apps_dir):
+        current = set(app_namespaces(catalog))
+        for name in sorted(os.listdir(apps_dir)):
+            if name.endswith(".md") and name[:-3] not in current:
+                drift.append(f"stale page apps/{name} (namespace has no services)")
 
     if not drift:
         print("no drift")
@@ -1608,11 +1633,13 @@ def main():
             print(f"wrote {path} in {elapsed}s")
         return 0
 
-    written = render_all(catalog, args.out_dir)
+    written, removed_pages = render_all(catalog, args.out_dir)
     if not args.quiet:
         print(f"wrote {len(written)} files to {args.out_dir} in {elapsed}s")
         for w in written:
             print(f"  {w}")
+        for r in removed_pages:
+            print(f"  removed {r}")
     return 0
 
 
