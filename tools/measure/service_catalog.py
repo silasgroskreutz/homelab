@@ -42,6 +42,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -94,6 +95,50 @@ def kubectl_json(args, timeout=30):
         return json.loads(out)
     except json.JSONDecodeError:
         return None
+
+
+def preflight():
+    """Fail loudly before writing anything if the cluster is unreachable.
+
+    This generator REPLACES the previous inventory and deletes the pages of
+    namespaces that have disappeared. If the cluster query fails, a naive run
+    produces an empty catalog and wipes the entire wiki - a silent, total
+    loss dressed up as "everything was removed". So the cluster must be
+    reachable and must return a plausible number of workloads before a single
+    file is written.
+
+    Also note the PATH trap: cron runs with a minimal PATH that does not
+    include /usr/local/bin, where kubectl lives on this machine. An empty
+    result from a missing binary is indistinguishable from an empty cluster
+    unless the binary is checked for by absolute path.
+    """
+    kubectl = shutil.which("kubectl") or "/usr/local/bin/kubectl"
+    if not (os.path.isfile(kubectl) and os.access(kubectl, os.X_OK)):
+        raise SystemExit(
+            "FATAL: kubectl not found at %r and not on PATH.\n"
+            "Refusing to write the catalog: an unreachable cluster looks "
+            "identical to an empty one, and writing it would delete every "
+            "page of the wiki." % kubectl
+        )
+
+    data = kubectl_json(["get", "deployments", "-A"], timeout=45)
+    if data is None:
+        raise SystemExit(
+            "FATAL: 'kubectl get deployments -A' returned nothing.\n"
+            "The cluster is unreachable or the kubeconfig is wrong. "
+            "Refusing to write the catalog - an empty result would delete "
+            "every page of the wiki."
+        )
+
+    count = len(data.get("items", []))
+    if count < 5:
+        raise SystemExit(
+            "FATAL: cluster reports only %d deployment(s), which is implausible "
+            "for this cluster.\nRefusing to write the catalog - this looks like "
+            "a failed query, not a real inventory, and writing it would delete "
+            "every page of the wiki." % count
+        )
+    return count
 
 
 def ssh_prodesk(cmd, timeout=25):
@@ -1618,6 +1663,7 @@ def main():
     args = ap.parse_args()
 
     started = time.time()
+    preflight()
     catalog = build_catalog()
     elapsed = round(time.time() - started, 1)
 
